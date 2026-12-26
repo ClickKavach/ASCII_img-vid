@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vinayak ASCII</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #000000;
+      color: #f5ebe0;
+      /* Warm Beige */
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 18px 20px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 10;
+      pointer-events: none;
+      background: linear-gradient(180deg,
+          rgba(74, 14, 26, 0.72) 0%,
+          rgba(0, 0, 0, 0.35) 70%,
+          transparent 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(245, 235, 224, 0.14);
+    }
+
+    .brand-title {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      background: linear-gradient(180deg, #fffaf2 0%, #f5ebe0 48%, #d8c2a6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 18px rgba(245, 235, 224, 0.35);
+      filter: drop-shadow(0 2px 6px rgba(139, 30, 47, 0.65));
+    }
+
+    .hint {
+      font-size: 13px;
+      letter-spacing: 1px;
+      color: rgba(245, 235, 224, 0.78);
+      text-align: center;
+    }
+
+    canvas {
+      display: block;
+      cursor: crosshair;
+      width: 100%;
+      height: 100%;
+      background: black;
+    }
+
+    .controls {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .btn,
+    label.btn {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg,
+          rgba(148, 38, 59, 0.68) 0%,
+          rgba(92, 18, 33, 0.82) 100%);
+      border: 1px solid rgba(245, 235, 224, 0.38);
+      color: #f5ebe0;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 250, 242, 0.45),
+        0 6px 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s, background 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .btn::before,
+    label.btn::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 10%;
+      width: 80%;
+      height: 45%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 250, 242, 0.28) 0%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .btn:hover,
+    label.btn:hover {
+      background: linear-gradient(180deg,
+          rgba(178, 49, 74, 0.82) 0%,
+          rgba(115, 24, 42, 0.92) 100%);
+      border-color: #f5ebe0;
+      transform: translateY(-1px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 250, 242, 0.65),
+        0 8px 22px rgba(0, 0, 0, 0.55),
+        0 0 14px rgba(245, 235, 224, 0.22);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="header">
+    <div class="brand-title">Vinayak ASCII</div>
+    <div class="hint" id="hint">Upload an image or video to start • Move mouse over canvas to interact</div>
+  </header>
+
+  <canvas id="canvas"></canvas>
+
+  <div class="controls">
+    <label class="btn" for="imageInput">Upload Image</label>
+    <input type="file" id="imageInput" accept="image/*" />
+
+    <label class="btn" for="videoInput">Upload Video</label>
+    <input type="file" id="videoInput" accept="video/*" />
+
+    <button class="btn" id="playPauseBtn" style="display: none;">Pause Video</button>
+    <button class="btn" id="replayBtn">Replay Intro</button>
+    <button class="btn" id="toggleWaveBtn">Hover: ON</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const imageInput = document.getElementById("imageInput");
+    const videoInput = document.getElementById("videoInput");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const replayBtn = document.getElementById("replayBtn");
+    const toggleWaveBtn = document.getElementById("toggleWaveBtn");
+    const hint = document.getElementById("hint");
+
+    const ASCII_CHARS = " .:-=+*#%@";
+    const BRIGHTNESS_BOOST = 1.65;
+    const IMAGE_GAP = 8;
+    const VIDEO_GAP = 10;
+
+    const TOP_SAFE = 100;
+    const BOTTOM_SAFE = 78;
+
+    // Sequence timings (in milliseconds)
+    const GLOBE_DURATION = 2500; // Kitni der globe ghoomega
+    const BLAST_DURATION = 1500;  // Kitni der blast hoga
+
+    let phase = "idle"; // "idle" | "globe" | "blast" | "assemble"
+    let phaseStartTime = 0;
+
+    const offscreen = document.createElement("canvas");
+    const offCtx = offscreen.getContext("2d", { willReadFrequently: true });
+    const video = document.createElement("video");
+    video.loop = true;
+    video.muted = true;
+    video.playsInline = true;
+
+    let particles = [];
+    let currentImage = null;
+    let mode = "none";
+    let videoUrl = null;
+    let hoverEnabled = true;
+
+    let videoDrawWidth = 0;
+    let videoDrawHeight = 0;
+    let videoOffsetX = 0;
+    let videoOffsetY = 0;
+
+    const mouse = {
+      x: null,
+      y: null,
+      radius: 90
+    };
+
+    function getCenter() {
+      return {
+        x: canvas.width / 2,
+        y: TOP_SAFE + (canvas.height - TOP_SAFE - BOTTOM_SAFE) / 2
+      };
+    }
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      if (mode === "image" && currentImage) {
+        buildParticlesFromImage(currentImage);
+      } else if (mode === "video" && video.readyState >= 2) {
+        initVideoParticles(false);
+      }
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    window.addEventListener("mousemove", (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    window.addEventListener("mouseleave", () => {
+      mouse.x = null;
+      mouse.y = null;
+    });
+
+    function startSequence() {
+      phase = "globe";
+      phaseStartTime = performance.now();
+      hint.textContent = "Forming globe...";
+    }
+
+    imageInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      video.pause();
+      playPauseBtn.style.display = "none";
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          currentImage = img;
+          mode = "image";
+          buildParticlesFromImage(img);
+          startSequence();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    videoInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+      videoUrl = URL.createObjectURL(file);
+
+      mode = "video";
+      currentImage = null;
+      video.src = videoUrl;
+      video.load();
+
+      video.onloadedmetadata = () => {
+        video.play();
+        playPauseBtn.style.display = "inline-block";
+        playPauseBtn.textContent = "Pause Video";
+        initVideoParticles(true);
+        startSequence();
+      };
+    });
+
+    playPauseBtn.addEventListener("click", () => {
+      if (mode !== "video") return;
+      if (video.paused) {
+        video.play();
+        playPauseBtn.textContent = "Pause Video";
+      } else {
+        video.pause();
+        playPauseBtn.textContent = "Play Video";
+      }
+    });
+
+    replayBtn.addEventListener("click", () => {
+      if (mode === "image" && currentImage) {
+        buildParticlesFromImage(currentImage);
+        startSequence();
+      } else if (mode === "video" && video.readyState >= 1) {
+        video.currentTime = 0;
+        video.play();
+        playPauseBtn.textContent = "Pause Video";
+        initVideoParticles(true);
+        startSequence();
+      }
+    });
+
+    toggleWaveBtn.addEventListener("click", () => {
+      hoverEnabled = !hoverEnabled;
+      toggleWaveBtn.textContent = `Hover: ${hoverEnabled ? "ON" : "OFF"}`;
+    });
+
+    class Particle {
+      constructor(targetX, targetY, char, color, fontSize, index, total) {
+        const center = getCenter();
+
+        // 3D Globe coordinates (Fibonacci sphere)
+        const phi = Math.acos(1 - 2 * (index + 0.5) / Math.max(1, total));
+        const theta = Math.PI * (1 + Math.sqrt(5)) * index;
+        const globeRadius = Math.min(canvas.width, canvas.height - TOP_SAFE - BOTTOM_SAFE) * 0.30;
+
+        this.gx = Math.sin(phi) * Math.cos(theta) * globeRadius;
+        this.gy = Math.cos(phi) * globeRadius;
+        this.gz = Math.sin(phi) * Math.sin(theta) * globeRadius;
+
+        // Start scattered slightly around center
+        this.x = center.x + (Math.random() - 0.5) * 40;
+        this.y = center.y + (Math.random() - 0.5) * 40;
+
+        // Final image/video ASCII position
+        this.baseX = targetX;
+        this.baseY = targetY;
+
+        this.vx = 0;
+        this.vy = 0;
+
+        // Blast velocity direction
+        const blastAngle = Math.atan2(this.gy, this.gx) + (Math.random() - 0.5) * 0.4;
+        const blastSpeed = 10 + Math.random() * 24;
+        this.bvx = Math.cos(blastAngle) * blastSpeed;
+        this.bvy = Math.sin(blastAngle) * blastSpeed;
+
+        this.char = char;
+        this.color = color;
+        this.fontSize = fontSize;
+
+        this.ease = 0.025 + Math.random() * 0.015;
+        this.friction = 0.86;
+      }
+
+      triggerBlast() {
+        const center = getCenter();
+        const angle = Math.atan2(this.y - center.y, this.x - center.x) + (Math.random() - 0.5) * 0.3;
+        const speed = 12 + Math.random() * 26;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+      }
+
+      update(now, elapsed) {
+        const center = getCenter();
+
+        if (phase === "globe") {
+          // Rotate 3D globe around Y axis
+          const rot = elapsed * 0.0022;
+          const rx = this.gx * Math.cos(rot) + this.gz * Math.sin(rot);
+          const rz = -this.gx * Math.sin(rot) + this.gz * Math.cos(rot);
+          const scale = 320 / (320 + rz + 120);
+
+          const targetX = center.x + rx * scale;
+          const targetY = center.y + this.gy * scale;
+
+          this.x += (targetX - this.x) * 0.12;
+          this.y += (targetY - this.y) * 0.12;
+          return;
+        }
+
+        if (phase === "blast") {
+          this.x += this.vx;
+          this.y += this.vy;
+          this.vx *= 0.96;
+          this.vy *= 0.96;
+          return;
+        }
+
+        // Assemble phase: form image/video ASCII + gentle mouse hover
+        const homeDx = this.baseX - this.x;
+        const homeDy = this.baseY - this.y;
+        this.vx += homeDx * this.ease;
+        this.vy += homeDy * this.ease;
+
+        if (hoverEnabled && mouse.x !== null && mouse.y !== null) {
+          const dx = mouse.x - this.x;
+          const dy = mouse.y - this.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist < mouse.radius && dist > 0) {
+            const force = (mouse.radius - dist) / mouse.radius;
+            const angle = Math.atan2(dy, dx);
+            const moveStrength = force * 3.5;
+
+            this.vx += Math.cos(angle) * moveStrength;
+            this.vy += Math.sin(angle) * moveStrength;
+          }
+        }
+
+        this.vx *= this.friction;
+        this.vy *= this.friction;
+
+        this.x += this.vx;
+        this.y += this.vy;
+      }
+
+      draw() {
+        if (!this.char || this.char === " ") return;
+        ctx.fillStyle = this.color;
+        ctx.fillText(this.char, this.x, this.y);
+      }
+    }
+
+    function getFitBox(srcW, srcH) {
+        // Pure screen ke almost full area ka use karega (header aur buttons chhod kar)
+        const availW = canvas.width * 0.96;
+        const availH = Math.max(150, canvas.height - TOP_SAFE - BOTTOM_SAFE);
+
+        // Original ratio maintain rakhega; chhoti image/video ko bhi bada (max 1.8x tak) dikhayega
+        const rawScale = Math.min(availW / srcW, availH / srcH);
+        const scale = Math.min(rawScale, 1.8);
+
+        const drawW = Math.floor(srcW * scale);
+        const drawH = Math.floor(srcH * scale);
+        const offsetX = Math.floor((canvas.width - drawW) / 2);
+        const offsetY = Math.floor(TOP_SAFE + (availH - drawH) / 2);
+
+        return { drawW, drawH, offsetX, offsetY };
+      }
+
+    function buildParticlesFromImage(img) {
+      particles = [];
+      const gap = IMAGE_GAP;
+      const { drawW, drawH, offsetX, offsetY } = getFitBox(img.width, img.height);
+
+      offscreen.width = drawW;
+      offscreen.height = drawH;
+      offCtx.drawImage(img, 0, 0, drawW, drawH);
+
+      const imageData = offCtx.getImageData(0, 0, drawW, drawH).data;
+      const rawPoints = [];
+
+      for (let y = 0; y < drawH; y += gap) {
+        for (let x = 0; x < drawW; x += gap) {
+          const index = (y * drawW + x) * 4;
+          let r = imageData[index];
+          let g = imageData[index + 1];
+          let b = imageData[index + 2];
+          const a = imageData[index + 3];
+
+          if (a < 50) continue;
+
+          const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (brightness < 20) continue;
+
+          r = Math.min(255, Math.floor(r * BRIGHTNESS_BOOST));
+          g = Math.min(255, Math.floor(g * BRIGHTNESS_BOOST));
+          b = Math.min(255, Math.floor(b * BRIGHTNESS_BOOST));
+
+          const charIndex = Math.floor((brightness / 255) * (ASCII_CHARS.length - 1));
+          const char = ASCII_CHARS[charIndex];
+          if (char === " ") continue;
+
+          rawPoints.push({
+            tx: offsetX + x,
+            ty: offsetY + y,
+            char,
+            color: `rgb(${r}, ${g}, ${b})`
+          });
+        }
+      }
+
+      const total = rawPoints.length;
+      for (let i = 0; i < total; i++) {
+        const pt = rawPoints[i];
+        particles.push(new Particle(pt.tx, pt.ty, pt.char, pt.color, gap + 1, i, total));
+      }
+    }
+
+    function initVideoParticles(scatter = true) {
+      particles = [];
+      const gap = VIDEO_GAP;
+      const { drawW, drawH, offsetX, offsetY } = getFitBox(video.videoWidth, video.videoHeight);
+
+      videoDrawWidth = drawW;
+      videoDrawHeight = drawH;
+      videoOffsetX = offsetX;
+      videoOffsetY = offsetY;
+
+      offscreen.width = videoDrawWidth;
+      offscreen.height = videoDrawHeight;
+
+      const coords = [];
+      for (let y = 0; y < videoDrawHeight; y += gap) {
+        for (let x = 0; x < videoDrawWidth; x += gap) {
+          coords.push({ x: videoOffsetX + x, y: videoOffsetY + y });
+        }
+      }
+
+      const total = coords.length;
+      for (let i = 0; i < total; i++) {
+        particles.push(new Particle(coords[i].x, coords[i].y, " ", "#f5ebe0", gap + 1, i, total));
+      }
+    }
+
+    function updateVideoFrame() {
+      if (video.readyState < 2 || particles.length === 0) return;
+
+      const gap = VIDEO_GAP;
+      offCtx.drawImage(video, 0, 0, videoDrawWidth, videoDrawHeight);
+      const imageData = offCtx.getImageData(0, 0, videoDrawWidth, videoDrawHeight).data;
+
+      let pIndex = 0;
+      for (let y = 0; y < videoDrawHeight; y += gap) {
+        for (let x = 0; x < videoDrawWidth; x += gap) {
+          const p = particles[pIndex++];
+          if (!p) break;
+
+          const index = (y * videoDrawWidth + x) * 4;
+          let r = imageData[index];
+          let g = imageData[index + 1];
+          let b = imageData[index + 2];
+
+          const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (brightness < 20) {
+            p.char = " ";
+            continue;
+          }
+
+          r = Math.min(255, Math.floor(r * BRIGHTNESS_BOOST));
+          g = Math.min(255, Math.floor(g * BRIGHTNESS_BOOST));
+          b = Math.min(255, Math.floor(b * BRIGHTNESS_BOOST));
+
+          const charIndex = Math.floor((brightness / 255) * (ASCII_CHARS.length - 1));
+          p.char = ASCII_CHARS[charIndex];
+          p.color = `rgb(${r}, ${g}, ${b})`;
+        }
+      }
+    }
+
+    function animate(now) {
+      // Soft dark black fade trail
+      if (phase === "assemble") {
+        // ASCII banne ke baad bilkul pure black background
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else {
+        // Globe aur blast ke time halka motion trail
+        ctx.fillStyle = "black";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      const elapsed = now - phaseStartTime;
+
+      if (phase === "globe" && elapsed >= GLOBE_DURATION) {
+        phase = "blast";
+        phaseStartTime = now;
+        hint.textContent = "BOOM!";
+        for (let i = 0; i < particles.length; i++) {
+          particles[i].triggerBlast();
+        }
+      } else if (phase === "blast" && elapsed >= BLAST_DURATION) {
+        phase = "assemble";
+        phaseStartTime = now;
+        hint.textContent = "Move your cursor over the portrait";
+      }
+
+      if (mode === "video") {
+        updateVideoFrame();
+      }
+
+      if (particles.length > 0) {
+        ctx.font = `bold ${particles[0].fontSize}px "Courier New", monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        ctx.shadowColor = "rgba(245, 235, 224, 0.45)";
+        ctx.shadowBlur = 5;
+
+        for (let i = 0; i < particles.length; i++) {
+          particles[i].update(now, elapsed);
+          particles[i].draw();
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#05080f" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#818cf8" />
+      <stop offset="100%" stop-color="#c084fc" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="url(#bgGrad)" stroke="url(#accentGrad)" stroke-width="3" />
+
+  
+  <circle cx="28" cy="24" r="3" fill="#f87171" />
+  <circle cx="38" cy="24" r="3" fill="#fbbf24" />
+  <circle cx="48" cy="24" r="3" fill="#34d399" />
+  <rect x="58" y="21" width="42" height="6" rx="3" fill="rgba(255,255,255,0.12)" />
+
+  
+  <g filter="url(#glow)">
+    <path d="M32 42 L64 100 L96 42 L80 42 L64 73 L48 42 Z" fill="url(#accentGrad)" />
+  </g>
+</svg>
